@@ -1,5 +1,24 @@
-<title>Show Up Gym Log</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eceff2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111316" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Check in every gym day, keep your streak, log lifts and track PRs.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Show Up">
+<style>
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+body{margin:0;font:14px/1.5 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+img{max-width:100%}[hidden]{display:none!important}
+</style>
+<title>Show Up</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -105,12 +124,14 @@ details[open] summary{margin-bottom:6px}
 .badge small{font-size:.72rem}
 .badge.got{border-style:solid;border-color:var(--ink);color:var(--ink)}
 .empty{color:var(--muted);font-size:.9rem;padding:6px 0}
+.install{border-color:var(--accent)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:8px;font-weight:600;font-size:.9rem;max-width:calc(100% - 32px);z-index:20}
 .notice{font-size:.82rem;border-left:3px solid var(--warn);padding:6px 10px;background:var(--bg)}
 textarea.csv{font-family:ui-monospace,Menlo,monospace;font-size:.75rem;min-height:120px}
 @media (prefers-reduced-motion:no-preference){.btn,.chip,.cell{transition:filter .15s,background .15s,border-color .15s}}
 </style>
-
+</head>
+<body>
 <main>
   <header>
     <div>
@@ -119,6 +140,13 @@ textarea.csv{font-family:ui-monospace,Menlo,monospace;font-size:.75rem;min-heigh
     </div>
     <div class="sync" id="sync"><span class="dot" id="syncDot"></span><span id="syncText">Loading your log…</span></div>
   </header>
+
+  <section class="panel install" id="installBox" hidden>
+    <div class="row spread">
+      <div style="min-width:0;flex:1"><b>Install Show Up</b><div class="muted" style="font-size:.85rem" id="installText">Add it to your home screen. It opens full-screen and works offline.</div></div>
+      <div class="row"><button class="btn small" id="installBtn" type="button">Install</button><button class="linkbtn" id="installDismiss" type="button">Not now</button></div>
+    </div>
+  </section>
 
   <section class="panel" aria-labelledby="statsH">
     <h2 id="statsH" hidden>Your numbers</h2>
@@ -167,6 +195,12 @@ textarea.csv{font-family:ui-monospace,Menlo,monospace;font-size:.75rem;min-heigh
       <button class="btn" id="exportBtn" type="button">Export CSV</button>
       <span class="muted" style="font-size:.8rem">One row per set. Open it in Excel or pandas.</span>
     </div>
+    <div class="row">
+      <button class="btn" id="backupBtn" type="button">Download backup</button>
+      <label class="btn" for="restoreFile" style="display:inline-flex;align-items:center">Restore backup</label>
+      <input type="file" id="restoreFile" accept="application/json,.json" hidden>
+    </div>
+    <div class="muted" style="font-size:.8rem" id="backupMsg"></div>
     <div id="csvBox" hidden>
       <textarea class="csv" id="csvText" readonly aria-label="CSV export"></textarea>
       <div class="row"><button class="btn small" id="copyCsv" type="button">Copy CSV</button></div>
@@ -270,7 +304,7 @@ async function initStore(){
     for(const [k,v] of Object.entries(o.days||{})) S.entries.set(k,v);
     if(o.settings) S.settings={goal:Number(o.settings.goal)||4, unit:o.settings.unit==="lb"?"lb":"kg"};
     let ok=true; try{ localStorage.setItem("showup.t","1"); localStorage.removeItem("showup.t"); }catch{ ok=false; }
-    setSync(ok?"warn":"warn", ok?"Saved in this browser only":"Storage blocked: entries won't be kept");
+    setSync(ok?"ok":"warn", ok?"Saved on this device":"Storage blocked: entries won't be kept");
     loadDraft(S.selected); renderAll();
   }
 }
@@ -324,7 +358,7 @@ function loadDraft(date){
 function markDirty(){ S.draftDirty=true; }
 
 /* ---------- render ---------- */
-function renderAll(){ renderStats(); renderEditor(); renderHeat(); renderPRs(); renderRecent(); renderBadges(); renderSettings(); }
+function renderAll(){ renderBackupMsg(); renderStats(); renderEditor(); renderHeat(); renderPRs(); renderRecent(); renderBadges(); renderSettings(); }
 
 function renderStats(){
   const {cur,best}=streaks(), wk=weekCount(), g=S.settings.goal;
@@ -388,7 +422,7 @@ function renderEditor(){
     typeChips,
     showEx ? details : h("div",{class:"muted",style:"font-size:.85rem",text:"Planned rest keeps your streak going. Recovery is part of training."}),
     note, dl, actions,
-    S.mode==="loading" ? null : (S.mode==="local" ? h("div",{class:"notice",text:"Your log is stored in this browser only. Open this page from Claude while signed in to save it to your account."}) : null)
+    S.mode==="local" && backupDue() ? h("div",{class:"notice"},"Your log lives on this device only. ",h("button",{type:"button",class:"linkbtn",style:"padding:0",text:"Download a backup",onclick:downloadBackup})," so you don't lose it.") : null
   );
 }
 
@@ -513,12 +547,69 @@ $("exportBtn").addEventListener("click",async()=>{
   const data=csv(), name=`showup-gym-log-${todayStr()}.csv`;
   let dl=null; try{ dl = window.claude && await window.claude.use("downloads"); }catch{}
   if(dl){ try{ await dl.save({filename:name,data}); return; }catch(err){ if(err&&err.code==="cancelled") return; } }
+  if(!window.claude && blobSave(name,data,"text/csv")) { toast("CSV downloaded"); return; }
   $("csvText").value=data; $("csvBox").hidden=false; toast("Copy the CSV below");
 });
 $("copyCsv").addEventListener("click",()=>{
   const ta=$("csvText");
   navigator.clipboard.writeText(ta.value).then(()=>toast("CSV copied"),()=>{ ta.focus(); ta.select(); toast("Selected. Press copy on your keyboard."); });
 });
+
+/* ---------- backup / restore ---------- */
+function blobSave(name,data,type){
+  try{ const u=URL.createObjectURL(new Blob([data],{type})); const a=h("a",{href:u,download:name}); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); return true; }catch{ return false; }
+}
+function lastBackup(){ try{ return Number(localStorage.getItem("showup.lastBackup"))||0; }catch{ return 0; } }
+function backupDue(){ return S.entries.size>=3 && Date.now()-lastBackup() > 14*864e5; }
+function renderBackupMsg(){
+  const t=lastBackup();
+  $("backupMsg").textContent = S.mode==="db" ? "Your log is saved to your account. A backup file is optional." :
+    (t ? `Last backup ${new Date(t).toLocaleDateString()}. Your log lives on this device; back up every couple of weeks.` : "Your log lives on this device. Download a backup every couple of weeks.");
+}
+async function downloadBackup(){
+  const days={}; for(const [k,v] of S.entries) days[k]=v;
+  const data=JSON.stringify({app:"showup",version:1,exportedAt:new Date().toISOString(),settings:S.settings,days},null,1);
+  const name=`showup-backup-${todayStr()}.json`;
+  let ok=false, dl=null;
+  try{ dl = window.claude && await window.claude.use("downloads"); }catch{}
+  if(dl){ try{ await dl.save({filename:name,data}); ok=true; }catch{} }
+  else ok=blobSave(name,data,"application/json");
+  if(ok){ try{ localStorage.setItem("showup.lastBackup",String(Date.now())); }catch{} toast("Backup downloaded"); renderAll(); }
+  else toast("Couldn't download the backup");
+}
+$("backupBtn").addEventListener("click",downloadBackup);
+$("restoreFile").addEventListener("change",async e=>{
+  const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f) return;
+  try{
+    const o=JSON.parse(await f.text());
+    if(!o || o.app!=="showup" || typeof o.days!=="object") throw new Error("This isn't a Show Up backup file");
+    const days=Object.values(o.days).filter(d=>d&&d.kind==="day"&&/^\d{4}-\d{2}-\d{2}$/.test(d.date));
+    for(const d of days){
+      await store.saveDay({kind:"day",date:d.date,type:TYPE[d.type]?d.type:"full",note:String(d.note||"").slice(0,2000),
+        exercises:(Array.isArray(d.exercises)?d.exercises:[]).map(x=>({name:String(x.name||"").slice(0,80),sets:(Array.isArray(x.sets)?x.sets:[]).map(s=>({reps:Number(s.reps)||0,weight:Number(s.weight)||0}))})),
+        updatedAt:d.updatedAt||new Date().toISOString()});
+    }
+    if(o.settings){ S.settings={goal:Math.min(7,Math.max(1,Number(o.settings.goal)||4)),unit:o.settings.unit==="lb"?"lb":"kg"}; await store.saveSettings(); }
+    loadDraft(S.selected); renderAll(); toast(`Restored ${days.length} day${days.length===1?"":"s"}`);
+  }catch(err){ toast("Restore failed: "+(err&&err.message||"unreadable file")); }
+});
+
+/* ---------- install + offline ---------- */
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone===true;
+let installEvt=null;
+function dismissed(){ try{ return localStorage.getItem("showup.installDismissed")==="1"; }catch{ return false; } }
+window.addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); installEvt=e; if(!dismissed()) $("installBox").hidden=false; });
+$("installBtn").addEventListener("click",async()=>{
+  if(installEvt){ installEvt.prompt(); const r=await installEvt.userChoice.catch(()=>null); installEvt=null; $("installBox").hidden=true; if(r&&r.outcome==="accepted") toast("Installed. Find Show Up on your home screen."); }
+  else { $("installText").textContent="In Safari, tap the Share button, then “Add to Home Screen”."; $("installBtn").hidden=true; }
+});
+$("installDismiss").addEventListener("click",()=>{ $("installBox").hidden=true; try{ localStorage.setItem("showup.installDismissed","1"); }catch{} });
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+if(!window.claude && !standalone && isIOS && !dismissed()) $("installBox").hidden=false;
+if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost") && !window.claude){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+if(navigator.storage && navigator.storage.persist && !window.claude){ navigator.storage.persist().catch(()=>{}); }
 
 /* ---------- boot ---------- */
 loadDraft(todayStr());
@@ -529,3 +620,5 @@ let lastDay=todayStr();
 setInterval(()=>{ const t=todayStr(); if(t!==lastDay){ lastDay=t; if(!S.draftDirty) loadDraft(t); renderAll(); } },60000);
 })();
 </script>
+</body>
+</html>

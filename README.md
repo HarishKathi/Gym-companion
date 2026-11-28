@@ -17,10 +17,30 @@ A single-file web app (`index.html`) with no build step and no dependencies.
 - Optional exercise log (sets × reps × weight) with personal-record alerts and estimated 1RM (Epley)
 - Badges, kg/lb setting, CSV export (one row per set)
 
-### Run it
+### Install on your phone
 
-Open `index.html` in a browser. Entries are saved in that browser's local storage.
+The app is a Progressive Web App hosted on GitHub Pages:
+**https://harishkathi.github.io/Gym-companion/**
+
+- **Android (Chrome):** open the link and tap **Install** in the banner, or ⋮ menu → *Install app*.
+- **iPhone (Safari):** open the link, tap **Share** → *Add to Home Screen*.
+
+It gets its own icon, opens full-screen and works offline after the first visit.
+
+### Your data
+
+Entries are stored on the device (browser storage). Use **Settings → Download backup**
+every couple of weeks; **Restore backup** loads a backup file on a new phone.
 When opened as a claude.ai artifact, entries save to your claude.ai account instead.
+
+### Files
+
+| File | Purpose |
+|---|---|
+| `index.html` | The whole app (HTML, CSS, JS) |
+| `manifest.webmanifest` | App name, icons, colors for installing |
+| `sw.js` | Service worker for offline use; bump `VERSION` when you change files |
+| `icons/` | App icons (regular, maskable, Apple touch) |
 
 ### Data model
 
