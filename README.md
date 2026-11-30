@@ -9,6 +9,7 @@ A personal gym app for beginners and athletes, planned as three layers:
 ## Show Up (v1)
 
 A single-file web app (`index.html`) with no build step and no dependencies.
+Dark theme by default (follows the phone's light/dark setting), with four tabs: **Today**, **History**, **Progress** and **Me**.
 
 - One-tap daily check-in, tagged by workout type (Push, Pull, Legs, Upper, Lower, Full body, Cardio, Sport, Rest)
 - Current and longest streak (rest days keep a streak alive but don't count as sessions)
