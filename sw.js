@@ -1,6 +1,6 @@
 // Show Up service worker: the app works offline after the first visit.
 // Bump VERSION whenever index.html or icons change so phones pick up the update.
-const VERSION = "showup-v2";
+const VERSION = "showup-v3";
 const SHELL = ["./", "index.html", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png"];
 
